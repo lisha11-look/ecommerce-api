@@ -3,6 +3,9 @@ const mongoose = require('mongoose');
 const cors = require('cors');
 const dotenv = require('dotenv');
 
+// Import routes
+const authRoutes = require('./src/routes/authRoutes');
+
 // Load environment variables
 dotenv.config();
 
@@ -10,11 +13,11 @@ dotenv.config();
 const app = express();
 
 // Middleware
-app.use(cors()); // Allow cross-origin requests
-app.use(express.json()); // Parse JSON bodies
-app.use(express.urlencoded({ extended: true })); // Parse URL-encoded bodies
+app.use(cors());
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
 
-// Simple test route
+// Test route
 app.get('/', (req, res) => {
   res.json({ 
     message: 'E-Commerce API is running!',
@@ -32,19 +35,31 @@ app.get('/health', (req, res) => {
   });
 });
 
+// Mount routes
+app.use('/api/auth', authRoutes);
+
+// Test protected route
+app.get('/api/protected', require('./src/middleware/auth').protect, (req, res) => {
+  res.json({
+    success: true,
+    message: 'You have access to this protected route!',
+    user: req.user
+  });
+});
+
 // MongoDB Connection
 const connectDB = async () => {
   try {
     await mongoose.connect(process.env.MONGODB_URI);
-    console.log('✅ MongoDB Connected Successfully!');
+    console.log('✅ MongoDB Atlas Connected Successfully!');
     console.log(`📦 Database: ${mongoose.connection.name}`);
+    console.log(`🔗 Host: ${mongoose.connection.host}`);
   } catch (error) {
     console.error('❌ MongoDB Connection Error:', error.message);
-    process.exit(1); // Stop the server if database connection fails
+    setTimeout(connectDB, 5000);
   }
 };
 
-// Call the connection function
 connectDB();
 
 // Handle MongoDB connection events
@@ -66,6 +81,7 @@ const server = app.listen(PORT, () => {
   console.log(`🚀 Server is running on port ${PORT}`);
   console.log(`📍 http://localhost:${PORT}`);
   console.log(`🌡️  Health check: http://localhost:${PORT}/health`);
+  console.log(`🔐 Auth routes available at http://localhost:${PORT}/api/auth`);
 });
 
 // Handle graceful shutdown
